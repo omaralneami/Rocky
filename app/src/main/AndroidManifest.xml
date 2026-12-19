@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
+        android:icon="@drawable/ic_rocky"
         android:label="Rocky"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
