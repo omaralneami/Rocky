@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
           "var n=0,t=setInterval(function(){n++;var v=document.querySelector('#vid');if(!v||!v.currentSrc){if(n>240)clearInterval(t);return;}" +
           "if(!document.getElementById('__rocky_external_btn')){var b=document.createElement('button');b.id='__rocky_external_btn';b.textContent='تشغيل بمشغل Rocky';" +
           "b.style.cssText='position:fixed;z-index:2147483647;bottom:22px;right:18px;padding:13px 18px;background:#1565c0;color:white;border:0;border-radius:12px;font-size:16px;font-weight:bold';" +
-          "b.onclick=function(){var x=document.querySelector('#vid');var d={video:x?x.currentSrc:'',qualities:(window.qualities||[]).map(function(q){return {guid:q.guid,res:q.res,name:q.name};})," +
+          "b.onclick=function(){var x=document.querySelector('#vid');var d={video:x?x.currentSrc:'',qualities:(function(){try{var list=(typeof qualities!=='undefined')?qualities:(window.qualities||[]);return Array.prototype.slice.call(list).map(function(q){return {guid:q.guid,res:q.res,name:q.name};});}catch(e){return [];}})()," +
           "subtitles:[].slice.call(document.querySelectorAll('#vid_track track,video track')).map(function(s){return {language:s.srclang||'',label:s.label||s.srclang||'Subtitle',url:s.src||''};}).filter(function(s){return !!s.url;})};" +
           "if(window.RockyBridge)RockyBridge.openPlayer(JSON.stringify(d));};document.body.appendChild(b);}clearInterval(t);},1000);})();";
         webView.evaluateJavascript(js, null);
