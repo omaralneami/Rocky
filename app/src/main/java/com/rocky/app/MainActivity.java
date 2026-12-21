@@ -1,66 +1,24 @@
 package com.rocky.app;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
-import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
+import android.view.ViewGroup;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import android.webkit.CookieManager;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private FrameLayout root;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
     private static final String HOME_URL = "https://rocky-mark-achievement-sensor.trycloudflare.com";
-
-    public class VideoBridge {
-        @JavascriptInterface
-        public void playVideo(String url) {
-            runOnUiThread(() -> openVideo(url));
-        }
-    }
-
-    private void openVideo(String url) {
-        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
-        Intent intent = new Intent(this, PlayerActivity.class);
-        intent.putExtra(PlayerActivity.EXTRA_URL, url);
-        intent.putExtra(PlayerActivity.EXTRA_COOKIE, CookieManager.getInstance().getCookie(url));
-        intent.putExtra(PlayerActivity.EXTRA_USER_AGENT, webView.getSettings().getUserAgentString());
-        startActivity(intent);
-    }
-
-    private boolean isVideoUrl(String url) {
-        if (url == null) return false;
-        String value = url.toLowerCase();
-        int query = value.indexOf('?');
-        if (query >= 0) value = value.substring(0, query);
-        int hash = value.indexOf('#');
-        if (hash >= 0) value = value.substring(0, hash);
-        return value.endsWith(".mp4") || value.endsWith(".m4v") ||
-               value.endsWith(".mkv") || value.endsWith(".webm") ||
-               value.endsWith(".mov") || value.endsWith(".m3u8") ||
-               value.endsWith(".mpd") || value.endsWith(".ts") ||
-               value.endsWith(".m4a") || value.endsWith(".mp3");
-    }
-
-    private void injectVideoHooks(WebView view) {
-        String js = "(function(){if(window.__rockyHooks)return;window.__rockyHooks=true;" +
-            "document.addEventListener('click',function(e){" +
-            "var v=e.target&&e.target.closest?e.target.closest('video'):null;" +
-            "var a=e.target&&e.target.closest?e.target.closest('a'):null;" +
-            "var u='';" +
-            "if(v){u=v.currentSrc||v.src||'';}" +
-            "else if(a){u=a.href||'';}" +
-            "if(u && /\\.(mp4|m4v|mkv|webm|mov|m3u8|mpd|ts)([?#]|$)/i.test(u)){" +
-            "e.preventDefault();e.stopPropagation();if(v){try{v.pause();}catch(x){}}" +
-            "RockyVideo.playVideo(u);}},true);" +
-            "})();";
-        view.evaluateJavascript(js, null);
-    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,8 +27,11 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
         hideSystemUI();
 
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
         webView = new WebView(this);
         webView.setBackgroundColor(Color.BLACK);
+
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -80,35 +41,58 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " RockyTV/1.1");
+        settings.setUserAgentString(settings.getUserAgentString() + " RockyTV/1.2");
+
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
-        webView.addJavascriptInterface(new VideoBridge(), "RockyVideo");
 
-        webView.setWebViewClient(new WebViewClient() {
+        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient() {
             @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                String url = request.getUrl().toString();
-                if (isVideoUrl(url)) {
-                    openVideo(url);
-                    return true;
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) {
+                    callback.onCustomViewHidden();
+                    return;
                 }
-                return false;
+                customView = view;
+                customViewCallback = callback;
+                webView.setVisibility(View.GONE);
+                root.addView(customView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                ));
+                hideSystemUI();
             }
 
             @Override
-            public void onPageFinished(WebView view, String url) {
-                injectVideoHooks(view);
+            public void onHideCustomView() {
+                closeCustomView();
             }
         });
-        webView.setWebChromeClient(new WebChromeClient());
-        setContentView(webView);
+
+        root.addView(webView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        setContentView(root);
 
         if (savedInstanceState == null) {
             webView.loadUrl(HOME_URL);
         } else {
             webView.restoreState(savedInstanceState);
         }
+    }
+
+    private void closeCustomView() {
+        if (customView == null) return;
+        root.removeView(customView);
+        customView = null;
+        webView.setVisibility(View.VISIBLE);
+        if (customViewCallback != null) {
+            customViewCallback.onCustomViewHidden();
+            customViewCallback = null;
+        }
+        hideSystemUI();
     }
 
     private void hideSystemUI() {
@@ -130,7 +114,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
+        if (customView != null) {
+            closeCustomView();
+        } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
@@ -145,8 +131,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        closeCustomView();
         if (webView != null) {
-            webView.removeJavascriptInterface("RockyVideo");
             webView.destroy();
             webView = null;
         }
