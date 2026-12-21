@@ -67,6 +67,7 @@ public class PlayerActivity extends Activity {
         playerView = new PlayerView(this);
         playerView.setUseController(true);
         playerView.setControllerAutoShow(true);
+        playerView.setControllerShowTimeoutMs(3000);
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
         root.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout menu = new LinearLayout(this);
@@ -76,8 +77,11 @@ public class PlayerActivity extends Activity {
         menu.addView(quality); menu.addView(subtitle);
         FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         mp.setMargins(0, 12, 12, 0); root.addView(menu, mp);
-        quality.setOnClickListener(v -> showQualityDialog());
-        subtitle.setOnClickListener(v -> showSubtitleDialog());
+        menu.setVisibility(View.GONE);
+        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility ->
+            menu.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE));
+        quality.setOnClickListener(v -> { playerView.showController(); showQualityDialog(); });
+        subtitle.setOnClickListener(v -> { playerView.showController(); showSubtitleDialog(); });
         setContentView(root);
 
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
